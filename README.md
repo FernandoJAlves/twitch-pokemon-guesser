@@ -26,6 +26,8 @@ pnpm test
 pnpm typecheck
 ```
 
+GitHub runs both on Windows after every push, because the streaming PC runs Windows.
+
 ## Layout
 
 - `src/server.ts` serves the pages and pushes each redemption to every open overlay.
