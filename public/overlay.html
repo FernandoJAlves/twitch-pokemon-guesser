@@ -2,33 +2,204 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Overlay</title>
+    <title>Card Guesser overlay</title>
     <style>
+      /* Laid out for 600 × 1000 pixels. It scales with the size set in OBS. */
+      :root {
+        font-size: min(100vw / 30, 100vh / 50);
+      }
       body {
         margin: 0;
-        background: transparent;
-        font: 600 28px system-ui, sans-serif;
-      }
-      #message {
-        width: fit-content;
-        margin: 24px;
-        padding: 16px 24px;
-        border-radius: 12px;
-        background: #18181b;
         color: #fff;
+        font-family: system-ui, sans-serif;
+        font-weight: 700;
+      }
+      main {
+        width: 28rem;
+        margin: 0.5rem auto;
+        transition: opacity 0.6s;
+      }
+      main.idle {
+        opacity: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .panel {
+        border-radius: 0.8rem;
+        background: #10121eeb;
+      }
+      .highlight {
+        color: #ffcb05;
+      }
+
+      #game {
+        display: grid;
+        gap: 0.6rem;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 1rem;
+        font-size: 1.6rem;
+      }
+      footer {
+        display: grid;
+        padding: 0.5rem 1rem 0.7rem;
+        text-align: center;
+      }
+      #headline {
+        font-size: 1.8rem;
+      }
+      #detail {
+        overflow: hidden;
+        font-size: 1.4rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #card {
+        display: grid;
+        height: 38.5rem;
+        overflow: hidden;
+        border-radius: 1.3rem;
+        background-size: 100% 100%;
+      }
+      /* The shadow covers hairline gaps between squares at odd sizes. */
+      #card i {
+        background: #000;
+        box-shadow: 0 0 0 1px #000;
+      }
+      #card .open {
+        opacity: 0;
+        background: #ffcb05;
+        box-shadow: none;
+        transition:
+          background 0.15s,
+          opacity 0.9s 0.15s;
+      }
+      #card.solved i {
+        opacity: 0;
+        transition: opacity 0.9s;
+      }
+
+      #scores {
+        padding: 1.5rem;
+      }
+      h1 {
+        margin: 0 0 1rem;
+        font-size: 2.2rem;
+        text-align: center;
+      }
+      #winners {
+        display: grid;
+        gap: 0.7rem;
+        margin: 0;
+        padding: 0;
+        font-size: 1.5rem;
+        list-style: none;
+      }
+      #winners li {
+        display: grid;
+        grid-template-columns: 1fr auto 6rem;
+        gap: 1rem;
+        align-items: baseline;
+      }
+      #winners span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #winners span:last-child {
+        color: #a9b0c7;
+        font-size: 1.1rem;
+        text-align: right;
       }
     </style>
   </head>
   <body>
-    <p id="message" hidden></p>
-    <script type="module">
-      const message = document.querySelector("#message");
+    <main class="idle">
+      <section id="game" hidden>
+        <header class="panel">
+          <span>Who’s that Pokémon?</span>
+          <span id="number"></span>
+        </header>
+        <div id="card"></div>
+        <footer class="panel">
+          <span id="headline"></span>
+          <span id="detail" class="highlight"></span>
+        </footer>
+      </section>
+      <section id="scores" class="panel" hidden>
+        <h1>Final scores</h1>
+        <ol id="winners"></ol>
+      </section>
+    </main>
 
-      new EventSource("/events").onmessage = (event) => {
-        const { viewer, reward } = JSON.parse(event.data);
-        message.textContent = `${viewer} redeemed “${reward}”`;
-        message.hidden = false;
-      };
+    <script type="module">
+      const find = (selector) => document.querySelector(selector);
+      let shownImage = null;
+
+      function render({ screen, columns, rows, unlockPrice }) {
+        find("main").classList.toggle("idle", screen.stage === "idle");
+        if (screen.stage !== "guessing" && screen.stage !== "solved") shownImage = null;
+        if (screen.stage === "idle") return;
+
+        find("#game").hidden = screen.stage === "scores";
+        find("#scores").hidden = screen.stage !== "scores";
+        if (screen.stage === "scores") {
+          showScores(screen.scores);
+          return;
+        }
+
+        const { card, name, winner } = screen;
+        if (card.image !== shownImage) showNewCard(card.image, columns, rows);
+        for (const square of card.open) find("#card").children[square].className = "open";
+        find("#card").classList.toggle("solved", screen.stage === "solved");
+        find("#number").textContent = `${card.number}/${card.total}`;
+
+        if (screen.stage === "guessing") {
+          find("#headline").textContent = "Type !name in chat to guess";
+          find("#detail").textContent =
+            card.open.length < columns * rows ? `${unlockPrice} points open another square` : "Every square is open!";
+        } else if (winner) {
+          find("#headline").textContent = `It’s ${name}!`;
+          find("#detail").textContent = `${winner} wins 1 point`;
+        } else {
+          find("#headline").textContent = `It was ${name}`;
+          find("#detail").textContent = "Nobody guessed it";
+        }
+      }
+
+      // The squares arrive together with the picture, so it can't flash by uncovered.
+      function showNewCard(image, columns, rows) {
+        const card = document.createElement("div");
+        card.id = "card";
+        card.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${columns}, 1fr)`;
+        card.style.backgroundImage = `url("${image}")`;
+        for (let i = 0; i < columns * rows; i++) card.append(document.createElement("i"));
+        find("#card").replaceWith(card);
+        shownImage = image;
+      }
+
+      function showScores(scores) {
+        const lines = scores.slice(0, 8).map(({ name, points, total }) => {
+          const line = document.createElement("li");
+          for (const text of [name, `+${points}`, `${total} total`]) {
+            const part = document.createElement("span");
+            part.textContent = text;
+            line.append(part);
+          }
+          line.children[1].className = "highlight";
+          return line;
+        });
+        find("#winners").replaceChildren(...lines);
+        find("h1").textContent = lines.length > 0 ? "Final scores" : "Nobody scored this time";
+      }
+
+      const events = new EventSource("/events");
+      events.onmessage = (event) => render(JSON.parse(event.data));
+      // When the game is closed, don't leave a card behind on the stream.
+      events.onerror = () => render({ screen: { stage: "idle" } });
     </script>
   </body>
 </html>

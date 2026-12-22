@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Card Guesser test page</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2rem;
+        justify-content: center;
+        margin: 0;
+        padding: 1.5rem;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      section {
+        width: 20rem;
+      }
+      h1,
+      h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      form,
+      .rewards {
+        display: flex;
+        gap: 0.5rem;
+        align-items: end;
+        margin-bottom: 1rem;
+      }
+      label {
+        display: grid;
+        flex: 1;
+        margin-bottom: 1rem;
+      }
+      form label {
+        margin: 0;
+      }
+      input,
+      button {
+        min-width: 0;
+        padding: 0.5rem 0.75rem;
+        font: inherit;
+      }
+      .rewards button {
+        flex: 1;
+        padding-inline: 0.25rem;
+      }
+      #log {
+        height: 14rem;
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        overflow: auto;
+        border: 1px solid #8888;
+        list-style: none;
+      }
+      iframe {
+        box-sizing: border-box;
+        width: 100%;
+        height: 34rem;
+        border: 1px solid #8888;
+      }
+      /* The checks show through wherever the overlay is transparent. */
+      iframe.overlay {
+        color-scheme: light;
+        background: repeating-conic-gradient(#8886 0 25%, #8883 0 50%) 0 0 / 1.5rem 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <section>
+      <h1>Pretend to be a viewer</h1>
+      <p>Nothing here reaches Twitch, and the points aren’t real.</p>
+      <label>Viewer <input id="viewer" value="Misty" /></label>
+      <div class="rewards">
+        <button id="unlock">Unlock a square</button>
+        <button id="start">Start a game</button>
+      </div>
+      <form id="chat">
+        <label>Chat message <input id="message" placeholder="!pikachu" autocomplete="off" /></label>
+        <button>Send</button>
+      </form>
+      <ol id="log" aria-live="polite"></ol>
+    </section>
+    <section>
+      <h2>Overlay</h2>
+      <iframe class="overlay" src="/overlay" title="Overlay"></iframe>
+    </section>
+    <section>
+      <h2>Control page</h2>
+      <iframe id="control" src="/" title="Control page"></iframe>
+    </section>
+
+    <script type="module">
+      const find = (selector) => document.querySelector(selector);
+
+      function log(text) {
+        const line = document.createElement("li");
+        line.textContent = text;
+        find("#log").prepend(line);
+      }
+
+      function act(path, text, details) {
+        const viewer = find("#viewer").value.trim() || "Misty";
+        log(`${viewer} ${text}`);
+        fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ viewer, ...details }),
+        });
+      }
+
+      // The control page passes these on, because browsers allow only six open connections per website.
+      addEventListener("message", ({ source, data }) => {
+        if (source !== find("#control").contentWindow) return;
+        log(`→ ${data.viewer} gets ${data.points.toLocaleString("en")} points back`);
+      });
+
+      find("#unlock").addEventListener("click", () => act("/test/unlock", "pays to unlock a square"));
+      find("#start").addEventListener("click", () => act("/test/start", "pays to start a game"));
+      find("#chat").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const message = find("#message").value;
+        find("#message").value = "";
+        act("/test/chat", `says: ${message}`, { message });
+      });
+    </script>
+  </body>
+</html>
