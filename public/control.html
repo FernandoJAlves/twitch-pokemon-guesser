@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Card Guesser</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 1.25rem;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      h2 {
+        margin: 2rem 0 0.5rem;
+        font-size: 1.1rem;
+      }
+      #status {
+        margin: 0.25rem 0 1.25rem;
+      }
+      .buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.6rem;
+        margin-bottom: 1.25rem;
+      }
+      button {
+        padding: 0.7rem 1rem;
+        border: 1px solid #8888;
+        border-radius: 0.6rem;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #8882;
+      }
+      #start {
+        grid-column: 1 / -1;
+        border-color: transparent;
+        background: #ffcb05;
+        color: #111;
+      }
+      #start:hover {
+        background: #ffd94a;
+      }
+      button:disabled {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+      label {
+        display: flex;
+        gap: 0.6rem;
+        align-items: baseline;
+      }
+      #break {
+        margin: 0.25rem 0 0 1.6rem;
+        opacity: 0.75;
+      }
+      #scoreboard {
+        margin: 0;
+        padding-left: 1.6rem;
+      }
+      #scoreboard li {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Card Guesser</h1>
+    <p id="status" role="status">Connecting…</p>
+
+    <div class="buttons">
+      <button id="start" disabled>Start game</button>
+      <button id="skip" disabled>Skip card</button>
+      <button id="stop" disabled>Stop game</button>
+    </div>
+
+    <label>
+      <input id="viewer-starts" type="checkbox" disabled />
+      <span>Viewers can start a game<span id="price"></span></span>
+    </label>
+    <p id="break" hidden></p>
+
+    <h2>Scoreboard</h2>
+    <p id="no-scores">Nobody has points yet.</p>
+    <ol id="scoreboard"></ol>
+
+    <script type="module">
+      const find = (selector) => document.querySelector(selector);
+
+      function send(path, body = {}) {
+        return fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      }
+
+      for (const id of ["start", "skip", "stop"]) {
+        find(`#${id}`).addEventListener("click", () => send(`/${id}`));
+      }
+      find("#viewer-starts").addEventListener("change", (event) => {
+        send("/viewer-starts", { allowed: event.target.checked });
+      });
+
+      function describe({ screen, columns, rows }) {
+        const { stage, card, name, winner } = screen;
+        if (stage === "idle") return "No game running.";
+        if (stage === "scores") return "Showing the final scores.";
+        const position = `Card ${card.number} of ${card.total}`;
+        if (stage === "guessing") return `${position}: ${card.open.length} of ${columns * rows} squares open.`;
+        return winner ? `${position}: ${winner} guessed ${name}.` : `${position}: skipped, it was ${name}.`;
+      }
+
+      function render(state) {
+        const { stage } = state.screen;
+        find("#status").textContent = describe(state);
+        find("#start").disabled = stage !== "idle";
+        find("#skip").disabled = stage !== "guessing";
+        find("#stop").disabled = stage === "idle";
+
+        find("#viewer-starts").disabled = false;
+        find("#viewer-starts").checked = state.viewersCanStart;
+        find("#price").textContent = ` for ${state.startPrice.toLocaleString("en")} points`;
+        find("#break").hidden = !state.viewersCanStart || state.breakEndsAt === null;
+        const breakEnd = new Date(state.breakEndsAt).toLocaleTimeString([], { timeStyle: "short" });
+        find("#break").textContent = `On a break until ${breakEnd}. You can start one any time.`;
+
+        find("#no-scores").hidden = state.scoreboard.length > 0;
+        const lines = state.scoreboard.map(({ name, points }) => {
+          const line = document.createElement("li");
+          line.textContent = `${name}: ${points}`;
+          return line;
+        });
+        find("#scoreboard").replaceChildren(...lines);
+      }
+
+      const events = new EventSource("/events");
+      events.onmessage = (event) => render(JSON.parse(event.data));
+      // The test page has this page inside it, and logs the refunds.
+      events.addEventListener("refund", (event) => parent.postMessage(JSON.parse(event.data)));
+      events.onerror = () => {
+        find("#status").textContent = "The game is closed. Open it again and this page reconnects by itself.";
+        for (const control of document.querySelectorAll("button, input")) control.disabled = true;
+      };
+    </script>
+  </body>
+</html>

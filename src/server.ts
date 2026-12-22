@@ -1,51 +1,81 @@
-import { createReadStream } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
-
-export interface Redemption {
-  viewer: string;
-  reward: string;
-}
+import type { CardGuesser, Redemption } from "./card-guesser.ts";
 
 const pages = new Map([
-  ["/", "dev.html"],
+  ["/", "control.html"],
   ["/overlay", "overlay.html"],
+  ["/test", "test.html"],
 ]);
 
-export function createGameServer(): Server {
-  // Each open overlay holds one response open, so the server can push events to it.
-  const overlays = new Set<ServerResponse>();
+export function createGameServer(game: CardGuesser, pictures: URL): Server {
+  // Each open page holds one response open, so the server can push every change to it.
+  const openPages = new Set<ServerResponse>();
+  const update = (page: ServerResponse) => page.write(`data: ${JSON.stringify(game.state)}\n\n`);
+  game.on("change", () => openPages.forEach(update));
+  game.on("refund", ({ viewer, cost }) => {
+    const refund = JSON.stringify({ viewer: viewer.name, points: cost });
+    for (const page of openPages) page.write(`event: refund\ndata: ${refund}\n\n`);
+  });
 
-  function onRedemption(redemption: Redemption) {
-    for (const overlay of overlays) {
-      overlay.write(`data: ${JSON.stringify(redemption)}\n\n`);
+  const actions: Record<string, (body: Record<string, unknown>) => void> = {
+    "/start": () => game.start(),
+    "/skip": () => game.skip(),
+    "/stop": () => game.stop(),
+    "/viewer-starts": ({ allowed }) => game.allowViewerStarts(allowed === true),
+    "/test/chat": ({ viewer, message }) => game.chat(fakeViewer(viewer), String(message)),
+    "/test/unlock": ({ viewer }) => game.redeemUnlock(fakeRedemption(viewer, game.state.unlockPrice)),
+    "/test/start": ({ viewer }) => game.redeemStart(fakeRedemption(viewer, game.state.startPrice)),
+  };
+
+  async function get(path: string, res: ServerResponse) {
+    const page = pages.get(path);
+    const picture = /^\/cards\/([\w.]+)$/.exec(path)?.[1];
+    if (page) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.end(await readFile(new URL(`../public/${page}`, import.meta.url)));
+    } else if (picture) {
+      res.end(await readFile(new URL(picture, pictures)));
+    } else if (path === "/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      openPages.add(res);
+      res.on("close", () => openPages.delete(res));
+      update(res);
+    } else {
+      res.writeHead(404).end();
+    }
+  }
+
+  async function post(path: string, req: IncomingMessage, res: ServerResponse) {
+    const action = actions[path];
+    if (!action) {
+      res.writeHead(404).end();
+    } else if (req.headers["content-type"] !== "application/json") {
+      // Browsers don't let other websites send JSON here, so a link in chat can't play the game.
+      res.writeHead(415).end();
+    } else {
+      action((await json(req)) as Record<string, unknown>);
+      res.writeHead(204).end();
     }
   }
 
   return createServer(async (req, res) => {
     const path = URL.parse(req.url ?? "", "http://localhost")?.pathname ?? "";
-    const page = pages.get(path);
-
-    if (req.method === "GET" && page) {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      createReadStream(new URL(`../public/${page}`, import.meta.url)).pipe(res);
-    } else if (req.method === "GET" && path === "/events") {
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-      res.flushHeaders();
-      overlays.add(res);
-      res.on("close", () => overlays.delete(res));
-    } else if (req.method === "POST" && path === "/fake-redemption") {
-      const redemption = await readRedemption(req);
-      if (redemption) onRedemption(redemption);
-      res.writeHead(redemption ? 204 : 400).end();
-    } else {
-      res.writeHead(404).end();
+    try {
+      await (req.method === "POST" ? post(path, req, res) : get(path, res));
+    } catch (error) {
+      console.error(`${req.method} ${path} failed:`, error);
+      res.writeHead(500).end();
     }
   });
 }
 
-async function readRedemption(req: IncomingMessage): Promise<Redemption | null> {
-  const body = (await json(req).catch(() => null)) as Partial<Redemption> | null;
-  if (typeof body?.viewer !== "string" || typeof body.reward !== "string") return null;
-  return { viewer: body.viewer, reward: body.reward };
+function fakeViewer(name: unknown) {
+  return { id: String(name).toLowerCase(), name: String(name) };
+}
+
+function fakeRedemption(viewer: unknown, cost: number): Redemption {
+  return { id: randomUUID(), viewer: fakeViewer(viewer), cost };
 }
