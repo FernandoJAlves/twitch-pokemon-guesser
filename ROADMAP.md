@@ -16,7 +16,7 @@ Any time before going live:
 
 - [ ] Streamer: check that Channel Points are on, in the Creator Dashboard under Viewer Rewards. If they aren't available, finish Monetization → Setup first. It asks for a legal name and an agreement.
 - [ ] You: turn on [two-factor authentication](https://www.twitch.tv/settings/security) for your Twitch account. Twitch requires it to register an app.
-- [ ] You: register an app in the [developer console](https://dev.twitch.tv/console). Set the client type to Public and the redirect URL to `http://localhost:3000`, then note the Client ID. It isn't a secret.
+- [ ] You: register an app in the [developer console](https://dev.twitch.tv/console). Set the client type to Public and the redirect URL to `http://localhost:9000`, then note the Client ID. It isn't a secret.
 - [ ] You: install Twitch's test tool with `brew install twitchdev/twitch/twitch-cli`.
 - [ ] Optional: finish the same monetization setup on your own account, so you have a test channel.
 
@@ -60,7 +60,7 @@ Any time before going live:
 - [ ] Copy the project over without `node_modules`, then run `pnpm install --prod` in it. The repository is private, so cloning it there needs a GitHub login with access.
 - [ ] Add a `start.cmd` that starts the game and opens the control page, so nobody needs a terminal.
 - [ ] Start the game once with internet access, so it downloads the card pictures.
-- [ ] Add `http://localhost:3000/overlay` to OBS as a Browser Source of 600 × 1000.
+- [ ] Add `http://localhost:9000/overlay` to OBS as a Browser Source of 600 × 1000.
 - [ ] Check what the overlay does when OBS opens before the game. It may need a refresh, so agree on which one to open first.
 - [ ] Log in with the streamer's Twitch account.
 - [ ] Write the update steps in the README.

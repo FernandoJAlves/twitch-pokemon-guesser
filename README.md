@@ -26,11 +26,11 @@ The first start downloads the card pictures. After that there are three pages:
 
 | Page | What it's for |
 | --- | --- |
-| <http://localhost:3000> | The streamer's control page |
-| <http://localhost:3000/overlay> | What viewers see. Add it to OBS as a Browser Source of 600 × 1000 |
-| <http://localhost:3000/test> | Playing as fake viewers, next to the other two pages |
+| <http://localhost:9000> | The streamer's control page |
+| <http://localhost:9000/overlay> | What viewers see. Add it to OBS as a Browser Source of 600 × 1000 |
+| <http://localhost:9000/test> | Playing as fake viewers, next to the other two pages |
 
-Set `PORT` to use a port other than 3000.
+Set `PORT` to use a port other than 9000.
 
 The pictures and the scoreboard are kept in `saved/`, which git ignores. Delete `saved/game.json` to clear the scoreboard.
 

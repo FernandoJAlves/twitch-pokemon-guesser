@@ -4,7 +4,7 @@ import { loadSaved, writeSaved } from "./saved.ts";
 import { createGameServer } from "./server.ts";
 import { settings } from "./settings.ts";
 
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 9000);
 const pictures = new URL("../saved/pictures/", import.meta.url);
 const savedFile = new URL("../saved/game.json", import.meta.url);
 
