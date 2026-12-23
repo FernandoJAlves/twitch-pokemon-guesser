@@ -107,6 +107,16 @@ export class CardGuesser extends EventEmitter<Events> {
     };
   }
 
+  /** Whether a viewer can start a game right now. */
+  get canStart() {
+    return !this.#game && this.#breakEndsAt === null && this.#saved.viewersCanStart;
+  }
+
+  /** Whether there's a square viewers can open right now. */
+  get canUnlock() {
+    return this.#roundInPlay !== null;
+  }
+
   start() {
     if (!this.#game) this.#newGame(null);
   }
@@ -132,16 +142,16 @@ export class CardGuesser extends EventEmitter<Events> {
   }
 
   redeemStart(redemption: Redemption) {
-    if (this.#game || this.#breakEndsAt !== null || !this.#saved.viewersCanStart) {
-      this.emit("refund", redemption);
-    } else {
+    if (this.canStart) {
       this.#newGame(redemption);
+    } else {
+      this.emit("refund", redemption);
     }
   }
 
   redeemUnlock(redemption: Redemption) {
-    const round = this.#game?.round;
-    if (!round || round.over || round.opened === round.squares.length) {
+    const round = this.#roundInPlay;
+    if (!round) {
       this.emit("refund", redemption);
       return;
     }
@@ -155,6 +165,12 @@ export class CardGuesser extends EventEmitter<Events> {
     if (answer && message.startsWith("!") && simplify(message) === simplify(answer)) {
       this.#finishCard(viewer);
     }
+  }
+
+  /** The card on screen, as long as it has squares left to open. */
+  get #roundInPlay() {
+    const round = this.#game?.round;
+    return round && !round.over && round.opened < round.squares.length ? round : null;
   }
 
   #screen(): Screen {

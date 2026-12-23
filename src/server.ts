@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 import type { CardGuesser, Redemption } from "./card-guesser.ts";
+import type { Twitch } from "./twitch.ts";
 
 const pages = new Map([
   ["/", "control.html"],
@@ -10,11 +11,14 @@ const pages = new Map([
   ["/test", "test.html"],
 ]);
 
-export function createGameServer(game: CardGuesser, pictures: URL): Server {
+export function createGameServer(game: CardGuesser, twitch: Twitch, pictures: URL): Server {
   // Each open page holds one response open, so the server can push every change to it.
   const openPages = new Set<ServerResponse>();
-  const update = (page: ServerResponse) => page.write(`data: ${JSON.stringify(game.state)}\n\n`);
+  const update = (page: ServerResponse) => {
+    page.write(`data: ${JSON.stringify({ ...game.state, twitch: twitch.state })}\n\n`);
+  };
   game.on("change", () => openPages.forEach(update));
+  twitch.on("change", () => openPages.forEach(update));
   game.on("refund", ({ viewer, cost }) => {
     const refund = JSON.stringify({ viewer: viewer.name, points: cost });
     for (const page of openPages) page.write(`event: refund\ndata: ${refund}\n\n`);
@@ -25,6 +29,8 @@ export function createGameServer(game: CardGuesser, pictures: URL): Server {
     "/skip": () => game.skip(),
     "/stop": () => game.stop(),
     "/viewer-starts": ({ allowed }) => game.allowViewerStarts(allowed === true),
+    "/twitch/log-in": () => twitch.logIn(),
+    "/twitch/log-out": () => twitch.logOut(),
     "/test/chat": ({ viewer, message }) => game.chat(fakeViewer(viewer), String(message)),
     "/test/unlock": ({ viewer }) => game.redeemUnlock(fakeRedemption(viewer, game.state.unlockPrice)),
     "/test/start": ({ viewer }) => game.redeemStart(fakeRedemption(viewer, game.state.startPrice)),
@@ -55,6 +61,9 @@ export function createGameServer(game: CardGuesser, pictures: URL): Server {
     } else if (req.headers["content-type"] !== "application/json") {
       // Browsers don't let other websites send JSON here, so a link in chat can't play the game.
       res.writeHead(415).end();
+    } else if (path.startsWith("/test/") && twitch.loggedIn) {
+      // Fake viewers would end up on the same scoreboard as the real ones.
+      res.writeHead(409).end();
     } else {
       action((await json(req)) as Record<string, unknown>);
       res.writeHead(204).end();

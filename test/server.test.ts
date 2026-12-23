@@ -10,6 +10,8 @@ import { pathToFileURL } from "node:url";
 import { CardGuesser } from "../src/card-guesser.ts";
 import { createGameServer } from "../src/server.ts";
 import { settings } from "../src/settings.ts";
+import { Twitch } from "../src/twitch.ts";
+import { FakeTwitch } from "./fake-twitch.ts";
 
 const folder = pathToFileURL(`${await mkdtemp(join(tmpdir(), "pictures-"))}/`);
 const game = new CardGuesser(
@@ -18,7 +20,12 @@ const game = new CardGuesser(
   { ...settings, breakMinutes: 0 },
   { viewersCanStart: true, scores: [] },
 );
-const server = createGameServer(game, folder);
+const fake = new FakeTwitch();
+await fake.open();
+const twitch = new Twitch(game, { ...settings, twitchClientId: fake.clientId }, new URL("twitch.json", folder), {
+  addresses: fake.addresses,
+});
+const server = createGameServer(game, twitch, folder);
 let origin: string;
 
 before(async () => {
@@ -36,6 +43,7 @@ afterEach(async () => {
 after(async () => {
   server.closeAllConnections();
   server.close();
+  fake.close();
   await rm(folder, { recursive: true });
 });
 
@@ -69,7 +77,9 @@ test("a page gets the current game when it opens, then every change", async () =
   const updates = await connect("message");
   const nextScreen = async () => (await updates.next()).value.screen;
 
-  assert.equal((await nextScreen()).card.open.length, 1);
+  const first = (await updates.next()).value;
+  assert.equal(first.screen.card.open.length, 1);
+  assert.deepEqual(first.twitch, { stage: "off", problem: null });
   await send("/test/unlock", { viewer: "Misty" });
   assert.equal((await nextScreen()).card.open.length, 2);
   await send("/skip");
@@ -98,6 +108,34 @@ test("fake viewers can play a card, and open pages hear about every refund", { t
   await send("/stop");
   assert.deepEqual(await nextRefund(), { viewer: "Misty", points: settings.startPrice });
   await refunds.return();
+});
+
+test("the control page can connect Twitch, which switches off the fake viewers", { timeout: 10_000 }, async () => {
+  const updates = await connect("message");
+  const wait = async (stage: string) => {
+    for (;;) {
+      const { twitch } = (await updates.next()).value;
+      if (twitch.stage === stage) return twitch;
+    }
+  };
+
+  await send("/twitch/log-in");
+  const { code, link } = await wait("code");
+  assert.ok(link.endsWith(code));
+  assert.equal((await send("/test/chat", { viewer: "Misty", message: "hi" })).status, 204);
+  fake.approveCode();
+  assert.deepEqual(await wait("on"), { stage: "on", channel: fake.channel.name });
+
+  for (const path of ["/test/start", "/test/unlock", "/test/chat"]) {
+    assert.equal((await send(path, { viewer: "Misty", message: "!pikachu" })).status, 409, path);
+  }
+  assert.equal(game.state.screen.stage, "idle");
+
+  await send("/twitch/log-out");
+  assert.deepEqual(await wait("off"), { stage: "off", problem: null });
+  assert.equal((await send("/test/start", { viewer: "Misty" })).status, 204);
+  assert.equal(game.state.screen.stage, "guessing");
+  await updates.return();
 });
 
 test("the control page can switch off games started by viewers", async () => {
