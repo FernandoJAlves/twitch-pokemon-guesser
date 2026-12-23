@@ -2,7 +2,7 @@
 
 A Twitch chat game: viewers spend channel points to uncover Pokémon cards, and the first to type the name in chat wins.
 
-**Status:** the first mode, Card Guesser, can be played from start to finish on a test page. It isn't connected to Twitch yet. [ROADMAP.md](ROADMAP.md) has the steps left until the first live game.
+**Status:** the first mode, Card Guesser, is playable from start to finish, with channel points and chat on Twitch. So far the connection has only been tested against a stand-in for Twitch, not on a real channel. [ROADMAP.md](ROADMAP.md) has the steps left until the first live game.
 
 ## Card Guesser
 
@@ -30,9 +30,29 @@ The first start downloads the card pictures. After that there are three pages:
 | <http://localhost:9000/overlay> | What viewers see. Add it to OBS as a Browser Source of 600 × 1000 |
 | <http://localhost:9000/test> | Playing as fake viewers, next to the other two pages |
 
-Set `PORT` to use a port other than 9000.
+Set `PORT` to use a port other than 9000. pnpm is only needed for development: `node src/main.ts` starts the game without installing any packages.
 
 The pictures and the scoreboard are kept in `saved/`, which git ignores. Delete `saved/game.json` to clear the scoreboard.
+
+## Connect Twitch
+
+The channel needs Channel Points, which Twitch gives to Affiliates and Partners.
+
+1. On the control page, choose **Connect Twitch**. A link and a code appear.
+2. Open the link with the channel's account and approve the code. This works on any device, for 30 minutes.
+
+The game asks for two permissions: managing Channel Points rewards and reading chat. It then adds two rewards to the channel, "Open a square" and "Start a Card Guesser game". You can rename them and change their icons on Twitch. Their prices come from the settings, so a price changed on Twitch doesn't last.
+
+From then on, the game connects by itself whenever it opens:
+
+- Each reward is paused while it can't be used, and hidden while the game is closed.
+- Close the game with Ctrl+C or by closing its window, and points that are in play go back to the viewers. If it's cut off instead, they go back the next time it opens.
+- After a dropped connection, the game reconnects by itself and catches up on what viewers redeemed. Guesses made in the meantime are lost.
+- The test page's fake viewers are switched off.
+
+Only run one copy of the game per channel, because two would both answer the same redemptions.
+
+The login is kept in `.twitch-pokemon-guesser` in your home folder, not in the project. It ends when you log out on the control page, or after 30 days without use.
 
 ## Change it
 
@@ -57,13 +77,16 @@ pnpm test
 pnpm typecheck
 ```
 
-GitHub runs both on Windows after every push, because the streaming PC runs Windows.
+The tests need no Twitch account and no internet, because they play against a stand-in for Twitch. GitHub runs both commands on Windows after every push, because the streaming PC runs Windows.
 
 ## Layout
 
 - `src/card-guesser.ts` has the rules. It knows nothing about Twitch or web pages.
 - `src/cards.ts` reads the card list and downloads missing pictures.
-- `src/saved.ts` keeps the scoreboard between streams.
+- `src/twitch.ts` connects the game to a Twitch channel: the login, the two rewards, the refunds and the chat.
+- `src/twitch-api.ts` has the requests to Twitch, and `src/twitch-events.ts` receives its live events.
+- `src/saved.ts` keeps the scoreboard and the login between streams.
 - `src/server.ts` serves the pages, passes clicks to the game and pushes every change to the open pages.
 - `src/main.ts` starts everything.
 - `public/` has the three pages.
+- `test/fake-twitch.ts` is the stand-in for Twitch.

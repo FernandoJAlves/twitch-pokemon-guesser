@@ -66,6 +66,15 @@
         margin: 0.25rem 0 0 1.6rem;
         opacity: 0.75;
       }
+      #twitch {
+        margin: 0 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      #twitch-code {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
       #scoreboard {
         margin: 0;
         padding-left: 1.6rem;
@@ -91,6 +100,16 @@
     </label>
     <p id="break" hidden></p>
 
+    <h2>Twitch</h2>
+    <p id="twitch" role="status"></p>
+    <p id="twitch-approval" hidden>
+      <a id="twitch-link" target="_blank" rel="noreferrer">Open Twitch</a> with the channel’s account and approve this
+      code:<br />
+      <span id="twitch-code"></span>
+    </p>
+    <button id="twitch-log-in" hidden>Connect Twitch</button>
+    <button id="twitch-log-out" hidden></button>
+
     <h2>Scoreboard</h2>
     <p id="no-scores">Nobody has points yet.</p>
     <ol id="scoreboard"></ol>
@@ -109,6 +128,8 @@
       for (const id of ["start", "skip", "stop"]) {
         find(`#${id}`).addEventListener("click", () => send(`/${id}`));
       }
+      find("#twitch-log-in").addEventListener("click", () => send("/twitch/log-in"));
+      find("#twitch-log-out").addEventListener("click", () => send("/twitch/log-out"));
       find("#viewer-starts").addEventListener("change", (event) => {
         send("/viewer-starts", { allowed: event.target.checked });
       });
@@ -122,7 +143,32 @@
         return winner ? `${position}: ${winner} guessed ${name}.` : `${position}: skipped, it was ${name}.`;
       }
 
+      function describeTwitch({ stage, channel, problem }) {
+        if (stage === "on") return `Connected to ${channel}.`;
+        if (stage === "connecting") return problem ? `${problem}. Trying again…` : "Connecting…";
+        if (stage === "off") return `${problem ?? "Not connected, so viewers can’t play yet"}.`;
+        return "";
+      }
+
+      function renderTwitch({ twitch, screen }) {
+        const waiting = twitch.stage === "code";
+        find("#twitch").textContent = describeTwitch(twitch);
+        find("#twitch").hidden = waiting;
+        find("#twitch-approval").hidden = !waiting;
+        if (waiting) {
+          find("#twitch-link").href = twitch.link;
+          find("#twitch-code").textContent = twitch.code;
+        }
+        find("#twitch-log-in").hidden = twitch.stage !== "off";
+        find("#twitch-log-in").disabled = false;
+        find("#twitch-log-out").hidden = twitch.stage === "off";
+        // Logging out stops the game, so that takes more than one wrong click.
+        find("#twitch-log-out").disabled = !waiting && screen.stage !== "idle";
+        find("#twitch-log-out").textContent = waiting ? "Cancel" : "Log out";
+      }
+
       function render(state) {
+        renderTwitch(state);
         const { stage } = state.screen;
         find("#status").textContent = describe(state);
         find("#start").disabled = stage !== "idle";
@@ -146,9 +192,13 @@
       }
 
       const events = new EventSource("/events");
-      events.onmessage = (event) => render(JSON.parse(event.data));
-      // The test page has this page inside it, and logs the refunds.
-      events.addEventListener("refund", (event) => parent.postMessage(JSON.parse(event.data)));
+      events.onmessage = (event) => {
+        const state = JSON.parse(event.data);
+        render(state);
+        // The test page has this page inside it, and has no connection of its own.
+        parent.postMessage({ twitch: state.twitch });
+      };
+      events.addEventListener("refund", (event) => parent.postMessage({ refund: JSON.parse(event.data) }));
       events.onerror = () => {
         find("#status").textContent = "The game is closed. Open it again and this page reconnects by itself.";
         for (const control of document.querySelectorAll("button, input")) control.disabled = true;

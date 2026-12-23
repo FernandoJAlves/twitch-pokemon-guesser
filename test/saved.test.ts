@@ -14,11 +14,12 @@ after(() => rm(folder, { recursive: true }));
 
 test("scores survive a restart", async () => {
   const file = new URL("game.json", folder);
-  assert.deepEqual(loadSaved(file), { viewersCanStart: true, scores: [] });
+  const empty = { viewersCanStart: true, scores: [] };
+  assert.deepEqual(loadSaved(file, empty), empty);
 
   writeSaved(file, { viewersCanStart: true, scores: [{ id: "1", name: "Misty", points: 1 }] });
   const latest = { viewersCanStart: false, scores: [{ id: "1", name: "Misty", points: 2 }] };
   writeSaved(file, latest);
-  assert.deepEqual(loadSaved(file), latest);
+  assert.deepEqual(loadSaved(file, empty), latest);
   assert.deepEqual(await readdir(folder), ["game.json"]);
 });

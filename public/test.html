@@ -75,9 +75,13 @@
     </style>
   </head>
   <body>
-    <section>
+    <section id="pretend">
       <h1>Pretend to be a viewer</h1>
-      <p>Nothing here reaches Twitch, and the points aren’t real.</p>
+      <p id="pretending">Nothing here reaches Twitch, and the points aren’t real.</p>
+      <p id="connected" hidden>
+        The game is connected to Twitch, where the viewers are real. To pretend again, log out of Twitch on the control
+        page.
+      </p>
       <label>Viewer <input id="viewer" value="Misty" /></label>
       <div class="rewards">
         <button id="unlock">Unlock a square</button>
@@ -120,7 +124,18 @@
       // The control page passes these on, because browsers allow only six open connections per website.
       addEventListener("message", ({ source, data }) => {
         if (source !== find("#control").contentWindow) return;
-        log(`→ ${data.viewer} gets ${data.points.toLocaleString("en")} points back`);
+        if (data.refund) {
+          const { viewer, points } = data.refund;
+          log(`→ ${viewer} gets ${points.toLocaleString("en")} points back`);
+        }
+        if (data.twitch) {
+          const connected = ["connecting", "on"].includes(data.twitch.stage);
+          find("#pretending").hidden = connected;
+          find("#connected").hidden = !connected;
+          for (const control of document.querySelectorAll("#pretend input, #pretend button")) {
+            control.disabled = connected;
+          }
+        }
       });
 
       find("#unlock").addEventListener("click", () => act("/test/unlock", "pays to unlock a square"));
