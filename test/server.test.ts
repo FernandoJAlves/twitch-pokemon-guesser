@@ -14,8 +14,9 @@ import { Twitch } from "../src/twitch.ts";
 import { FakeTwitch } from "./fake-twitch.ts";
 
 const folder = pathToFileURL(`${await mkdtemp(join(tmpdir(), "pictures-"))}/`);
+const cards = [{ name: "Pikachu", file: "a1.webp", nameAlsoAt: [] }];
 const game = new CardGuesser(
-  [{ name: "Pikachu", file: "a1.webp", nameAlsoAt: [] }],
+  cards,
   // A real break would keep the tests running for ten more minutes.
   { ...settings, breakMinutes: 0 },
   { viewersCanStart: true, scores: [] },
@@ -25,7 +26,7 @@ await fake.open();
 const twitch = new Twitch(game, { ...settings, twitchClientId: fake.clientId }, new URL("twitch.json", folder), {
   addresses: fake.addresses,
 });
-const server = createGameServer(game, twitch, folder);
+const server = createGameServer(game, twitch, cards, folder);
 let origin: string;
 
 before(async () => {
@@ -160,8 +161,13 @@ test("other websites can't play the game", async () => {
   assert.equal(game.state.screen.stage, "idle");
 });
 
+test("the page with all cards gets every name and its picture", async () => {
+  const list = await (await fetch(`${origin}/cards.json`)).json();
+  assert.deepEqual(list, [{ name: "Pikachu", image: "/cards/a1.webp" }]);
+});
+
 test("pages and pictures are served, and nothing else", async () => {
-  for (const path of ["/", "/overlay", "/test"]) {
+  for (const path of ["/", "/cards", "/overlay", "/test"]) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
     assert.match(await response.text(), /<!doctype html>/);

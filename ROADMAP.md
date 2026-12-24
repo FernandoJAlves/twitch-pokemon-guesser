@@ -2,12 +2,12 @@
 
 What's left until the first Card Guesser game on a live stream. Every stage ends with a check; make sure it passes before moving on.
 
-**Done so far:** the rules, a list of 50 full-art cards, the overlay, the control page, a test page with fake viewers, a scoreboard that survives restarts, the connection to Twitch, and tests that run on Windows after every push. The [README](README.md) has the rules and how to run it.
+**Done so far:** the rules, a list of the full arts in the streamer's collection, the overlay, the control page, a page with all cards, a test page with fake viewers, a scoreboard that survives restarts, the connection to Twitch, and tests that run on Windows after every push. The [README](README.md) has the rules and how to run it.
 
 Any time before going live:
 
 - [ ] Play a few games on the test page together, and decide whether 35 squares, 100 points and the waiting times feel right.
-- [ ] Replace the cards in `data/cards.json` with full arts she knows.
+- [x] Replace the cards in `data/cards.json` with full arts she knows.
 - [ ] Agree on the overlay's look, and on its place and size in the stream layout.
 
 ## 1. Set up Twitch
@@ -40,24 +40,23 @@ Any time before going live:
 
 ## 3. Test on a real channel
 
-*You, then the streamer*
+*You and the streamer*
 
-- [ ] Connect the test channel on the control page and check that both rewards appear there. Without a test channel, do this stage on the streamer's channel while it's offline.
-- [ ] Redeem them as the channel owner; the game is notified of those redemptions too. Try it while the channel is offline first. It isn't confirmed that Twitch allows that, so you may have to go live briefly.
-- [ ] Check the main paths: a redemption opens a square, a guess in chat wins, the winner gets their points back, a late redemption is refunded, and stopping a game returns the points for starting it.
-- [ ] Turn the Wi-Fi off and on during a card. The game should recover by itself.
-- [ ] Leave the game running for more than 4 hours, so the login has to renew itself.
+- [x] Connect the streamer's channel on the control page and check that both rewards appear there.
+- [x] Redeem them as a viewer.
+- [x] Check the main paths: a redemption opens a square, a guess in chat wins, the winner gets their points back, and stopping a game returns the points for starting it.
+- [ ] Optional: turn the Wi-Fi off and on during a card. The game should recover by itself.
+- [ ] Optional: leave the game running for more than 4 hours, so the login has to renew itself.
 
-**Done when** all of this works on the streamer's channel too.
+**Done when** a whole card works with real points. It does.
 
 ## 4. Install it on the streaming PC
 
 *You and the streamer*
 
 - [ ] Install Node 26 or newer.
-- [ ] Copy the project over without `node_modules`. It runs without installing any packages. The repository is private, so cloning it there needs a GitHub login with access.
-- [ ] Add a `start.cmd` that runs `node src/main.ts` and opens the control page, so nobody needs a terminal.
-- [ ] Start the game once with internet access, so it downloads the card pictures.
+- [ ] Copy the project over without `node_modules` and `saved`, which has the scores from testing. It runs without installing any packages. The repository is private, so cloning it there needs a GitHub login with access.
+- [ ] Start the game in a terminal with `node src/main.ts`. The first start needs internet access to download the card pictures.
 - [ ] Add `http://localhost:9000/overlay` to OBS as a Browser Source of 600 × 1000.
 - [ ] Check what the overlay does when OBS opens before the game. It may need a refresh, so agree on which one to open first.
 - [ ] Close the game on your own computer, because only one copy can run per channel. Then connect the streamer's Twitch account on the PC. A login doesn't move along with the project.

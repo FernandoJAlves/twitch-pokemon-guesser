@@ -29,7 +29,7 @@ game.on("save", (saved) => {
 
 const twitch = new Twitch(game, settings, twitchFile);
 
-createGameServer(game, twitch, pictures).listen(port, "127.0.0.1", () => {
+createGameServer(game, twitch, cards, pictures).listen(port, "127.0.0.1", () => {
   console.log(`Ready with ${cards.length} cards.`);
   console.log(`Control page:    http://localhost:${port}`);
   console.log(`Overlay for OBS: http://localhost:${port}/overlay`);
