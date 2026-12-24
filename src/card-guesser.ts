@@ -275,9 +275,13 @@ export class CardGuesser extends EventEmitter<Events> {
   }
 }
 
-/** Makes "Mr. Mime", "mr mime" and "!MRMIME" the same. */
+/** Makes "Mr. Mime", "mr mime" and "!MRMIME" the same, and "Mega Gardevoir ex" the same as "Gardevoir". */
 function simplify(text: string) {
-  return text.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return text
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .replace(/^(mega|alolan|galarian|hisuian|paldean)|(ex|gx|v|vmax|vstar)$/g, "");
 }
 
 function addPoint(scores: Score[], viewer: Viewer) {

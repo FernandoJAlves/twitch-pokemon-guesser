@@ -3,15 +3,17 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 import type { CardGuesser, Redemption } from "./card-guesser.ts";
+import type { Card } from "./cards.ts";
 import type { Twitch } from "./twitch.ts";
 
 const pages = new Map([
   ["/", "control.html"],
+  ["/cards", "cards.html"],
   ["/overlay", "overlay.html"],
   ["/test", "test.html"],
 ]);
 
-export function createGameServer(game: CardGuesser, twitch: Twitch, pictures: URL): Server {
+export function createGameServer(game: CardGuesser, twitch: Twitch, cards: Card[], pictures: URL): Server {
   // Each open page holds one response open, so the server can push every change to it.
   const openPages = new Set<ServerResponse>();
   const update = (page: ServerResponse) => {
@@ -44,6 +46,9 @@ export function createGameServer(game: CardGuesser, twitch: Twitch, pictures: UR
       res.end(await readFile(new URL(`../public/${page}`, import.meta.url)));
     } else if (picture) {
       res.end(await readFile(new URL(picture, pictures)));
+    } else if (path === "/cards.json") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(cards.map(({ name, file }) => ({ name, image: `/cards/${file}` }))));
     } else if (path === "/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
       openPages.add(res);

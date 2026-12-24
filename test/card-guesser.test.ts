@@ -149,7 +149,7 @@ test("squares showing the name still open last with a different grid", () => {
   assert.deepEqual([...new Set(rows.slice(-4 * 8))].sort((a, b) => a - b), [0, 1, 9, 10]);
 });
 
-test("capitals, accents, spaces and punctuation don't matter in a guess", () => {
+test("a guess doesn't depend on spelling details, or on words like Mega and ex", () => {
   const right: [name: string, guess: string][] = [
     ["Pikachu", "!pikachu"],
     ["Pikachu", "!PIKACHU"],
@@ -160,6 +160,12 @@ test("capitals, accents, spaces and punctuation don't matter in a guess", () => 
     ["Farfetch’d", "!farfetch'd"],
     ["Flabébé", "!flabebe"],
     ["Nidoran♀", "!nidoran"],
+    ["Gardevoir", "!mega gardevoir"],
+    ["Gardevoir", "!MegaGardevoir ex"],
+    ["Growlithe", "!hisuian growlithe"],
+    ["Mimikyu", "!mimikyu vmax"],
+    ["Mega Gardevoir", "!gardevoir"],
+    ["Meganium", "!meganium"],
   ];
   for (const [name, guess] of right) {
     const { game } = setUp({ list: [{ name, file: "card.webp", nameAlsoAt: [] }] });
@@ -173,7 +179,7 @@ test("anything else in chat is ignored", () => {
   const { game } = setUp({ list: [{ name: "Mew", file: "card.webp", nameAlsoAt: [] }] });
   game.chat(misty, "!mew");
   game.start();
-  for (const message of ["mew", "!mewtwo", "!me", "!is it mew", "!", "", "hello"]) {
+  for (const message of ["mew", "!mewtwo", "!mega mewtwo ex", "!me", "!is it mew", "!mew pikachu", "!", "", "hello"]) {
     game.chat(misty, message);
     assert.equal(game.state.screen.stage, "guessing", message);
   }
